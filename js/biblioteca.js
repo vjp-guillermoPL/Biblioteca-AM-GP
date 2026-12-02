@@ -1,21 +1,23 @@
 import { Libro } from "./libro.js";
-import { buscarPorTexto, AñadirLibro, estadisticas } from "./logica.js";
+import { buscarPorTexto, anadirLibro, estadisticas } from "./logica.js";
 
 /**
- * Clase madre es la que  guarda la colección de libros y ofrece los métodos para que trabaje con ella
+ * Clase que guarda la colección de libros y ofrece los métodos
+ * para trabajar con ella (añadir, eliminar, buscar y listar).
  */
 export class Biblioteca {
     /**
-     * Crea una biblioteca con la lista de los libreos
-     * @param {Libro[]} libros - Los libros que tenemos en la biblioteca
+     * Crea una biblioteca con la lista de libros indicada.
+     * @param {Libro[]} libros - Los libros que tendrá la biblioteca.
      */
     constructor(libros) {
         this._libros = libros;
     }
 
     /**
-     * Crea una biblioteca desde los datos que tenemos en el archivo datos
-     * @param {Object[]} datos - Los objetos son los datos del archivo 
+     * Crea una biblioteca desde los datos que llegan del fichero JSON.
+     * Es un método static: se llama con el nombre de la clase.
+     * @param {Object[]} datos - Los objetos de datos del fichero JSON.
      * @returns {Biblioteca} Una biblioteca con un Libro por cada objeto.
      */
     static desdeDatos(datos) {
@@ -24,59 +26,62 @@ export class Biblioteca {
     }
 
     /**
-     * Cuántos libros tenemos en la biblioteca
-     * @returns {number} el total de libros que tenemos
+     * Devuelve cuántos libros tiene la biblioteca.
+     * @returns {number} El total de libros.
      */
     get total() {
         return this._libros.length;
     }
 
     /**
-     * devuelve una copiar de los libros 
-     * @returns {Libro[]} 
+     * Devuelve una copia de los libros, para que nadie cambie la original.
+     * @returns {Libro[]} Una copia de la lista de libros.
      */
     listar() {
         return [...this._libros];
     }
 
     /**
-     * Añade un libro con el id mayor
-     * @param {Libro} libro aqui se añade el libro
-     * @returns {number} el id que se le ha dado al libro
+     * Añade un libro a la colección y le asigna el siguiente ID libre.
+     * @param {Libro} libro - El libro que se quiere añadir.
+     * @returns {Libro|false} El libro añadido, o false si no se pasó nada.
      */
-    AñadirLibro(libro) {
-        return AñadirLibro(this._libros, libro);
+    anadir(libro) {
+        return anadirLibro(this._libros, libro);
     }
 
     /**
-     * Elimina el libro que tiene ese id.
-     * @param {number} id - 
-     * @returns {boolean} true si quita el booleano y false si se añade
+     * Elimina de la colección el libro con el ID indicado.
+     * @param {number} id - El ID del libro a eliminar.
+     * @returns {boolean} true si se eliminó, false si no existía.
      */
     eliminar(id) {
-        const indice = this._libros.findIndex((libro) => libro.id === id);
-        if (indice === -1) {
-            return false;
+        for (let i = 0; i < this._libros.length; i++) {
+            if (this._libros[i].id === id) {
+                this._libros.splice(i, 1);
+                return true;
+            }
         }
-        this._libros.splice(indice, 1);
-        return true;
+        return false;
     }
 
     /**
-     * Busca los libros sin distinguir mayusculas
-     * @param {string} texto - el texto que se esta buscando
-     * @returns {Libro[]} los libros que contiene
+     * Busca los libros cuyo título, autor, género o tipo contienen el texto.
+     * No distingue mayúsculas y minúsculas.
+     * @param {string} texto - El texto que se está buscando.
+     * @returns {Libro[]} Los libros que contienen el texto.
      */
     buscar(texto) {
         return buscarPorTexto(this._libros, texto);
     }
 
     /**
-     * Calcula las estadísticas de los libros.
-     * @param {Libro[]} lista - Lista que se quiere analizar.
-     * @returns {Object} Estadísticas de los libros.
+     * Calcula las estadísticas de los libros de la biblioteca,
+     * o de la lista que se le pase.
+     * @param {Libro[]} lista - La lista de libros a analizar.
+     * @returns {Object} Estadísticas: totalLibros, novelas, paginasTotales y mediaPaginas.
      */
-    estadisticas(lista = this._libros) {
+    estadisticas(lista) {
         return estadisticas(lista);
     }
 }

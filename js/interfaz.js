@@ -1,20 +1,16 @@
 // js/interfaz.js
 // Funciones que interactúan con la página HTML.
+// La interfaz habla con la clase Biblioteca, no con el array directamente.
 
-// import { datosLibros } from "./datos.js";   ← ya no hace falta: los datos llegan con fetch
 import { Libro } from "./libro.js";
 import {
     DIAS_RECIENTE,
     patronCodigo,
-    buscarPorTexto,
     ordenar,
-    AñadirLibro,
-    EliminarLibro,
     listarTodos,
     filtrar,
     contarPorCategoria,
     estadisticas,
-    fechaLegible,
     diasDesde,
     siguienteId
 } from "./logica.js";
@@ -28,7 +24,12 @@ let libros = null;
 
 let biblioteca = null;
 
-// Función para cargar los libros desde el fichero JSON
+/**
+ * Pide el fichero JSON con fetch y devuelve los datos ya parseados.
+ * Si la respuesta no es correcta, lanza un error.
+ * @returns {Promise<Object[]>} La lista de libros como objetos de datos.
+ * @throws {Error} Si la respuesta no es correcta.
+ */
 async function cargarLibros() {
     const respuesta = await fetch("datos/libros.json");
 
@@ -39,7 +40,11 @@ async function cargarLibros() {
     return await respuesta.json();
 }
 
-// Función para iniciar la aplicación
+/**
+ * Arranca la aplicación: carga los datos, crea la biblioteca,
+ * lanza las pruebas de consola y pinta la página.
+ * Muestra "Cargando…" mientras espera y un mensaje de error si falla.
+ */
 async function iniciar() {
     const aviso = document.querySelector("#aviso");
 
@@ -48,18 +53,15 @@ async function iniciar() {
     try {
         const lista = await cargarLibros();
 
-        libros = lista.map(datos => new Libro(datos));
-
-        biblioteca = new Biblioteca(libros);
+        // La biblioteca se crea desde los datos con el método static.
+        biblioteca = Biblioteca.desdeDatos(lista);
+        libros = biblioteca.listar();
 
         aviso.textContent = "";
 
         console.log("El principito:", libros[0].esLargo(300));
-
         console.log("Cien años de soledad:", libros[1].esLargo(300));
-
         console.log(`${NOMBRE_APP}: ${libros.length} libros`);
-
         console.table(libros);
 
         pruebasConsola();
@@ -79,6 +81,12 @@ iniciar();
 // 1. CREAR TARJETAS HTML
 // ==================================================
 
+/**
+ * Crea la tarjeta HTML de un libro.
+ * Usa getters y métodos de la clase Libro (fechaTexto, descripcionTarjeta, esLargo).
+ * @param {Libro} libro - El libro que se va a pintar.
+ * @returns {HTMLElement} La tarjeta creada.
+ */
 function crearTarjeta(libro) {
     const tarjeta = document.createElement("article");
 
@@ -125,9 +133,14 @@ function crearTarjeta(libro) {
 
 
 // ==================================================
-// 2. PINTAR LIBROS EN LA PÁGINA
+// 2. PINTAR LIBROS Y ESTADÍSTICAS EN LA PÁGINA
 // ==================================================
 
+/**
+ * Pinta la lista de libros en la página y, en el panel #estadisticas,
+ * los datos que calcula la función estadisticas().
+ * @param {Libro[]} lista - La lista de libros a pintar.
+ */
 function pintar(lista) {
     const listado = document.querySelector("#listado");
 
@@ -150,14 +163,27 @@ function pintar(lista) {
         }
     }
 
+    // El panel de estadísticas pinta lo que calcula estadisticas(),
+    // no solo el número de libros encontrados.
     const datosEstadisticas = estadisticas(lista);
 
-    estadisticasHTML.innerHTML = `
-    <p>Libros encontrados: ${datosEstadisticas.totalLibros}</p>
-    <p>Novelas: ${datosEstadisticas.novelas}</p>
-    <p>Páginas totales: ${datosEstadisticas.paginasTotales}</p>
-    <p>Media de páginas: ${Math.round(datosEstadisticas.mediaPaginas)}</p>
-`;
+    const linea1 = document.createElement("p");
+    linea1.textContent =
+        `Libros encontrados: ${datosEstadisticas.totalLibros}`;
+
+    const linea2 = document.createElement("p");
+    linea2.textContent =
+        `Novelas: ${datosEstadisticas.novelas}`;
+
+    const linea3 = document.createElement("p");
+    linea3.textContent =
+        `Páginas totales: ${datosEstadisticas.paginasTotales}`;
+
+    const linea4 = document.createElement("p");
+    linea4.textContent =
+        `Media de páginas: ${Math.round(datosEstadisticas.mediaPaginas)}`;
+
+    estadisticasHTML.replaceChildren(linea1, linea2, linea3, linea4);
 }
 
 
@@ -178,6 +204,12 @@ let orden = {
 // 4. COOKIES: GUARDAR Y LEER
 // ==================================================
 
+/**
+ * Guarda una cookie con el nombre y valor indicados durante el número de días dado.
+ * @param {string} nombre - El nombre de la cookie.
+ * @param {string} valor - El valor de la cookie.
+ * @param {number} dias - Cuántos días dura la cookie.
+ */
 function guardarCookie(nombre, valor, dias) {
     const segundos = dias * 24 * 60 * 60;
 
@@ -188,6 +220,11 @@ function guardarCookie(nombre, valor, dias) {
 }
 
 
+/**
+ * Lee el valor de una cookie por su nombre.
+ * @param {string} nombre - El nombre de la cookie.
+ * @returns {string|null} El valor de la cookie, o null si no existe.
+ */
 function leerCookie(nombre) {
     const partes = document.cookie.split("; ");
 
@@ -207,13 +244,16 @@ function leerCookie(nombre) {
 // 5. ACTUALIZAR LA PÁGINA
 // ==================================================
 
+/**
+ * Filtra (con la clase Biblioteca), ordena, pinta los libros y el resumen.
+ */
 function actualizar() {
     if (biblioteca === null) { return; }   // los datos aún no han llegado
 
     const texto = buscador.value;
 
-    // Filtrar
-    let lista = buscarPorTexto(libros, texto);
+    // Filtrar con la clase Biblioteca
+    let lista = biblioteca.buscar(texto);
 
     // Ordenar
     if (orden.campo) {
@@ -225,7 +265,7 @@ function actualizar() {
         );
     }
 
-    // Pintar los libros
+    // Pintar los libros y las estadísticas
     pintar(lista);
 
     // Pintar el resumen
@@ -237,6 +277,11 @@ function actualizar() {
 // 6. CAMBIAR ORDEN
 // ==================================================
 
+/**
+ * Cambia el criterio de ordenación y lo guarda en la cookie.
+ * @param {string} campo - El campo por el que se ordena.
+ * @param {string} tipo - "texto", "numero" o "fecha".
+ */
 function cambiarOrden(campo, tipo) {
     if (orden.campo === campo) {
         orden.asc = !orden.asc;
@@ -259,12 +304,16 @@ function cambiarOrden(campo, tipo) {
 // 7. PINTAR RESUMEN
 // ==================================================
 
+/**
+ * Pinta el resumen de cuántos libros se están mostrando.
+ * @param {number} mostrados - Cuántos libros se muestran.
+ */
 function pintarResumen(mostrados) {
     const resumen = document.querySelector("#resumen");
 
     if (mostrados > 0) {
         resumen.textContent =
-            `Mostrando ${mostrados} de ${libros.length} libros`;
+            `Mostrando ${mostrados} de ${biblioteca.total} libros`;
 
     } else {
         const texto = document.querySelector("#buscador").value;
@@ -279,6 +328,12 @@ function pintarResumen(mostrados) {
 // 8. VALIDAR CAMPOS
 // ==================================================
 
+/**
+ * Valida un campo mientras se escribe y muestra ✓ válido o ✗ no válido.
+ * @param {HTMLInputElement} campo - El input que se valida.
+ * @param {RegExp} patron - La expresión regular que debe cumplir.
+ * @param {HTMLElement} salida - El elemento donde se muestra el resultado.
+ */
 function validarCampo(campo, patron, salida) {
     campo.addEventListener("input", () => {
 
@@ -310,6 +365,12 @@ validarCampo(codigoNuevo, patronCodigo, okCodigo);
 // 9. FORMULARIO PARA AÑADIR LIBROS
 // ==================================================
 
+/**
+ * Maneja el envío del formulario: valida el código, comprueba
+ * los campos obligatorios y, si todo está bien, añade el libro
+ * con la clase Biblioteca.
+ * @param {Event} evento - El evento de envío del formulario.
+ */
 function anadirDesdeFormulario(evento) {
     evento.preventDefault();
 
@@ -366,7 +427,7 @@ function anadirDesdeFormulario(evento) {
     }
 
 
-    // Crear nuevo libro
+    // Crear el nuevo libro como instancia de la clase Libro
     const nuevoLibro = new Libro({
         id: siguienteId(libros),
         codigo,
@@ -379,8 +440,8 @@ function anadirDesdeFormulario(evento) {
     });
 
 
-    // Añadir libro
-    if (AñadirLibro(libros, nuevoLibro)) {
+    // Añadir el libro con la clase Biblioteca
+    if (biblioteca.anadir(nuevoLibro)) {
 
         aviso.textContent =
             `Libro añadido: ${nuevoLibro.titulo}`;
@@ -470,14 +531,14 @@ if (ordenGuardado) {
 
 
 // Mostrar libros al cargar la página
-// (con fetch esto se hace dentro del .then(); aquí biblioteca aún es null,
+// (con fetch esto se hace dentro de iniciar(); aquí biblioteca aún es null,
 //  así que actualizar() entra en la guardia y no hace nada)
 actualizar();
 
 
 // ==================================================
 // 12. PRUEBAS DE LAS FUNCIONES EN CONSOLA
-// (se llaman desde el .then() del fetch, cuando los datos ya existen)
+// (se llaman desde iniciar(), cuando los datos ya existen)
 // ==================================================
 
 function pruebasConsola() {
@@ -521,7 +582,7 @@ function pruebasConsola() {
     // ==================================================
 
     const libroTemporal = new Libro({
-        id: 9,
+        id: siguienteId(libros),
         titulo: "Libro de prueba",
         autor: "Autor de prueba",
         genero: "Prueba",
@@ -529,13 +590,16 @@ function pruebasConsola() {
         fechaSalida: "2026-01-01",
         descripcion: "Libro temporal para probar su alta y eliminación."
     });
-    if (AñadirLibro(libros, libroTemporal)) {
+
+    // Se añade y se elimina con la clase Biblioteca, para no tocar
+    // directamente el array: así el libro temporal no se queda pintado.
+    if (biblioteca.anadir(libroTemporal)) {
 
         console.log("Libro añadido:", libroTemporal.titulo);
 
         console.log(
             "Libro eliminado:",
-            EliminarLibro(libros, libroTemporal.id)
+            biblioteca.eliminar(libroTemporal.id)
         );
     }
 
