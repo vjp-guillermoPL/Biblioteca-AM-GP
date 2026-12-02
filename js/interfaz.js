@@ -28,12 +28,31 @@ let libros = null;
 
 let biblioteca = null;
 
-fetch("datos/libros.json")
-    .then(respuesta => respuesta.json())
-    .then(lista => {              // 'lista' es lo que antes era 'datosLibros'
+// Función para cargar los libros desde el fichero JSON
+async function cargarLibros() {
+    const respuesta = await fetch("datos/libros.json");
+
+    if (!respuesta.ok) {
+        throw new Error("Error " + respuesta.status);
+    }
+
+    return await respuesta.json();
+}
+
+// Función para iniciar la aplicación
+async function iniciar() {
+    const aviso = document.querySelector("#aviso");
+
+    aviso.textContent = "Cargando…";
+
+    try {
+        const lista = await cargarLibros();
+
         libros = lista.map(datos => new Libro(datos));
 
         biblioteca = new Biblioteca(libros);
+
+        aviso.textContent = "";
 
         console.log("El principito:", libros[0].esLargo(300));
 
@@ -45,8 +64,15 @@ fetch("datos/libros.json")
 
         pruebasConsola();
 
-        actualizar();               // pinta cuando ya han llegado los datos
-    });
+        actualizar();
+
+    } catch (error) {
+        aviso.textContent = "No se pudieron cargar los datos.";
+        console.log(error.message);
+    }
+}
+
+iniciar();
 
 
 // ==================================================
