@@ -128,6 +128,20 @@ function crearTarjeta(libro) {
 
     tarjeta.append(nombre, datos, descripcion, fecha);
 
+    // Reto 3: botones «Editar» y «Eliminar» con data-accion y data-id.
+    // dataset guarda el id como texto; en el escuchador se pasa a número.
+    const botonEditar = document.createElement("button");
+    botonEditar.textContent = "Editar";
+    botonEditar.dataset.accion = "editar";   // data-accion="editar"
+    botonEditar.dataset.id = libro.id;       // data-id="<id del libro>"
+
+    const botonEliminar = document.createElement("button");
+    botonEliminar.textContent = "Eliminar";
+    botonEliminar.dataset.accion = "eliminar"; // data-accion="eliminar"
+    botonEliminar.dataset.id = libro.id;       // data-id="<id del libro>"
+
+    tarjeta.append(botonEditar, botonEliminar);
+
     return tarjeta;
 }
 
@@ -469,6 +483,28 @@ function anadirDesdeFormulario(evento) {
 // ==================================================
 
 buscador.addEventListener("input", actualizar);
+
+// Reto 3: un solo escuchador en el contenedor del listado (delegación).
+// Va fuera de pintar(): así no se añade otro cada vez que se repinta.
+// closest("button") llega al botón aunque el clic caiga en su texto;
+// dataset da texto, por eso Number() para el id.
+const listado = document.querySelector("#listado");
+
+listado.addEventListener("click", (event) => {
+    const boton = event.target.closest("button");
+    if (boton === null) {
+        return;                 // el clic fue fuera de un botón
+    }
+    const id = Number(boton.dataset.id);
+    if (boton.dataset.accion === "eliminar") {
+        biblioteca.eliminar(id);
+        actualizar();
+    } else if (boton.dataset.accion === "editar") {
+        const libro = biblioteca.listar().find((l) => l.id === id);
+        document.querySelector("#aviso").textContent =
+            `Editando… ${libro.titulo}`;
+    }
+});
 
 
 document
